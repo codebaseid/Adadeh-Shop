@@ -24,11 +24,23 @@ const productOverlay = document.getElementById("product-overlay");
 const checkoutOverlay = document.getElementById("checkout-overlay");
 const receiptOverlay = document.getElementById("receipt-overlay");
 const FREE_SHIPPING_LIMIT = 300000;
-const SHIPPING_FEE = 15000;
+const SERVICE_FEE = 2000;
+const PROMO_CODE = "ADADEH10";
+const SHOP_WHATSAPP_LOCAL = "089517607419";
+const SHOP_WHATSAPP_INTERNATIONAL = SHOP_WHATSAPP_LOCAL.replace(/^0/, "62");
+const COURIERS = {
+  regular: { label: "Reguler", estimate: "2–4 hari", fee: 15000 },
+  express: { label: "Express", estimate: "1–2 hari", fee: 25000 },
+  "same-day": { label: "Same Day", estimate: "hari ini", fee: 35000 }
+};
 let activeCategory = "Semua";
 let searchTerm = "";
 let toastTimer;
 let cart = loadCart();
+let preferences = loadPreferences();
+let orderHistory = loadOrderHistory();
+let activePromo = preferences.promo === PROMO_CODE ? PROMO_CODE : "";
+let activeCourier = COURIERS[preferences.courier] ? preferences.courier : "regular";
 
 function loadCart() {
   try {
@@ -48,6 +60,51 @@ function saveCart() {
   } catch (error) {
     console.error("Keranjang tidak dapat disimpan ke browser.", error);
     showToast("Keranjang tidak dapat disimpan di browser ini.");
+  }
+}
+
+function loadPreferences() {
+  try {
+    const stored = JSON.parse(localStorage.getItem("adadeh-shop-checkout-preferences") || "{}");
+    return stored && typeof stored === "object" ? stored : {};
+  } catch (error) {
+    console.warn("Preferensi checkout tidak dapat dibaca.", error);
+    return {};
+  }
+}
+
+function savePreferences() {
+  try {
+    localStorage.setItem("adadeh-shop-checkout-preferences", JSON.stringify({
+      courier: activeCourier,
+      promo: activePromo
+    }));
+  } catch (error) {
+    console.error("Preferensi checkout tidak dapat disimpan.", error);
+    showToast("Preferensi promo atau kurir tidak dapat disimpan.");
+  }
+}
+
+function loadOrderHistory() {
+  try {
+    const stored = JSON.parse(localStorage.getItem("adadeh-shop-order-history") || "[]");
+    return Array.isArray(stored) ? stored.filter((order) => order && typeof order.invoice === "string").slice(0, 50) : [];
+  } catch (error) {
+    console.warn("Riwayat pesanan tidak dapat dibaca.", error);
+    return [];
+  }
+}
+
+function saveOrder(order) {
+  orderHistory.unshift(order);
+  orderHistory = orderHistory.slice(0, 50);
+  try {
+    localStorage.setItem("adadeh-shop-order-history", JSON.stringify(orderHistory));
+    return true;
+  } catch (error) {
+    orderHistory.shift();
+    console.error("Riwayat pesanan tidak dapat disimpan.", error);
+    return false;
   }
 }
 
@@ -118,8 +175,11 @@ function cartTotals() {
     const product = products.find((item) => item.id === entry.id);
     return total + (product ? product.price * entry.quantity : 0);
   }, 0);
-  const shipping = subtotal === 0 || subtotal >= FREE_SHIPPING_LIMIT ? 0 : SHIPPING_FEE;
-  return { subtotal, shipping, total: subtotal + shipping };
+  const discount = activePromo === PROMO_CODE ? Math.round(subtotal * 0.1) : 0;
+  const courier = COURIERS[activeCourier];
+  const shipping = subtotal === 0 || (activeCourier === "regular" && subtotal >= FREE_SHIPPING_LIMIT) ? 0 : courier.fee;
+  const service = subtotal === 0 ? 0 : SERVICE_FEE;
+  return { subtotal, discount, shipping, service, total: subtotal - discount + shipping + service };
 }
 
 function renderCart() {
@@ -132,7 +192,7 @@ function renderCart() {
     if (!product) return "";
     return `<article class="cart-item">
       <div class="cart-thumb" style="--product-bg:${product.color}">${productIllustration(product)}</div>
-      <div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.size)}</p><p class="cart-item-price">${formatPrice(product.price * entry.quantity)}</p>
+      <div><h3>${escapeHtml(product.name)}</h3><p>Ukuran: ${escapeHtml(product.size)}</p><p class="cart-unit-price">${formatPrice(product.price)} / item</p><p class="cart-item-price">Subtotal: ${formatPrice(product.price * entry.quantity)}</p>
         <div class="quantity-control" aria-label="Jumlah ${escapeHtml(product.name)}">
           <button type="button" data-quantity="${product.id}" data-change="-1" aria-label="Kurangi jumlah">−</button><span>${entry.quantity}</span><button type="button" data-quantity="${product.id}" data-change="1" aria-label="Tambah jumlah">+</button>
         </div>
@@ -144,13 +204,33 @@ function renderCart() {
   document.getElementById("cart-items").hidden = empty;
   document.getElementById("cart-summary").hidden = empty;
   document.getElementById("cart-subtotal").textContent = formatPrice(totals.subtotal);
+  document.getElementById("cart-discount").textContent = `− ${formatPrice(totals.discount)}`;
   document.getElementById("cart-shipping").textContent = totals.shipping === 0 ? (totals.subtotal ? "Gratis" : formatPrice(0)) : formatPrice(totals.shipping);
+  document.getElementById("cart-service").textContent = formatPrice(totals.service);
   document.getElementById("cart-total").textContent = formatPrice(totals.total);
+  document.getElementById("checkout-items").innerHTML = cart.map((entry) => {
+    const product = products.find((item) => item.id === entry.id);
+    return product
+      ? `<div class="checkout-item"><span>${escapeHtml(product.name)} (${escapeHtml(product.size)}) × ${entry.quantity}</span><strong>${formatPrice(product.price * entry.quantity)}</strong></div>`
+      : "";
+  }).join("");
+  document.getElementById("checkout-subtotal").textContent = formatPrice(totals.subtotal);
+  document.getElementById("checkout-discount").textContent = `− ${formatPrice(totals.discount)}`;
+  document.getElementById("checkout-shipping").textContent = totals.shipping === 0 ? (totals.subtotal ? "Gratis" : formatPrice(0)) : formatPrice(totals.shipping);
+  document.getElementById("checkout-service").textContent = formatPrice(totals.service);
   document.getElementById("checkout-total").textContent = formatPrice(totals.total);
-  const hint = totals.subtotal >= FREE_SHIPPING_LIMIT
-    ? "Yeay, pesananmu mendapat gratis ongkir."
-    : `Tambah ${formatPrice(FREE_SHIPPING_LIMIT - totals.subtotal)} lagi untuk gratis ongkir.`;
+  document.getElementById("cart-courier").value = activeCourier;
+  document.getElementById("promo-code").value = activePromo;
+  document.getElementById("promo-feedback").textContent = activePromo ? "Kode ADADEH10 aktif — diskon 10%." : "";
+  const hint = activeCourier === "regular" && totals.subtotal >= FREE_SHIPPING_LIMIT
+    ? "Yeay, pilihan Reguler mendapat gratis ongkir."
+    : activeCourier === "regular"
+      ? `Tambah ${formatPrice(FREE_SHIPPING_LIMIT - totals.subtotal)} untuk gratis ongkir Reguler.`
+      : `${COURIERS[activeCourier].label}: ${COURIERS[activeCourier].estimate}, ongkir ${formatPrice(COURIERS[activeCourier].fee)}.`;
   document.getElementById("shipping-hint").textContent = hint;
+  const courierOption = document.querySelector(`#checkout-courier option[value="${activeCourier}"]`);
+  document.getElementById("checkout-shipping-estimate").textContent = `${COURIERS[activeCourier].estimate} · ${totals.shipping === 0 ? "Gratis" : formatPrice(totals.shipping)}`;
+  if (courierOption) courierOption.selected = true;
 }
 
 function addToCart(id) {
@@ -213,32 +293,216 @@ function openProductDetail(id) {
 function openCheckout() {
   if (cart.length === 0) return;
   closeOverlay(cartOverlay);
-  document.getElementById("checkout-form").reset();
+  const form = document.getElementById("checkout-form");
+  form.reset();
+  document.getElementById("checkout-error").hidden = true;
+  document.getElementById("checkout-courier").value = activeCourier;
   document.getElementById("checkout-total").textContent = formatPrice(cartTotals().total);
+  updatePaymentDetails();
   openOverlay(checkoutOverlay);
+}
+
+function updatePaymentDetails() {
+  const method = document.querySelector('input[name="payment"]:checked').value;
+  const isCod = method === "COD";
+  const checkbox = document.getElementById("paid-checkbox");
+  document.getElementById("paid-confirmation").hidden = isCod;
+  checkbox.disabled = isCod;
+  checkbox.required = !isCod;
+  if (isCod) checkbox.checked = false;
+  document.getElementById("sender-name-field").hidden = isCod;
+  const details = {
+    "Transfer Bank": "<strong>Transfer Bank (simulasi)</strong><br>BCA · 1234 567 890<br>a.n. Adadeh Shop<br><span>Informasi tujuan simulasi — jangan melakukan transfer.</span>",
+    "E-Wallet": "<strong>E-Wallet (simulasi)</strong><br>DANA / OVO / GoPay · 089517607419<br>a.n. Adadeh Shop<br><span>Informasi tujuan simulasi — jangan mengirim uang.</span>",
+    QRIS: "<strong>QRIS (simulasi)</strong><br>Instruksi QRIS akan dikonfirmasi toko melalui WhatsApp.<br><span>Tidak ada QR atau pembayaran sungguhan yang diproses halaman ini.</span>",
+    COD: "<strong>Bayar di tempat (COD)</strong><br>Pembayaran dilakukan kepada kurir saat pesanan diterima. Tidak perlu konfirmasi sudah membayar."
+  };
+  document.getElementById("payment-info").innerHTML = details[method];
+  document.getElementById("payment-disclaimer").textContent = isCod
+    ? "COD berarti kamu belum membayar saat membuat pesanan. Pembayaran dilakukan kepada kurir saat barang diterima."
+    : "Konfirmasi ini adalah pernyataan pembeli dan tidak diverifikasi otomatis. Detail rekening/metode di atas bersifat simulasi—jangan melakukan transfer.";
+}
+
+function createInvoice(now) {
+  const date = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+  const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `ADH-${date}-${now.getTime().toString(36).toUpperCase()}-${suffix}`;
+}
+
+function buildWhatsAppMessage(order) {
+  const paidStatus = order.payment === "COD"
+    ? "BELUM DIBAYAR — COD (dibayar saat pesanan diterima)"
+    : `SUDAH DIBAYAR — ${order.payment} (dikonfirmasi oleh pembeli)`;
+  const productLines = order.items.map((item, index) =>
+    `${index + 1}. ${item.name} (${item.size})\n   Qty ${item.quantity} × ${formatPrice(item.unitPrice)} = ${formatPrice(item.lineTotal)}`
+  );
+  const address = [
+    order.address,
+    `Kelurahan/Desa: ${order.district}`,
+    `Kecamatan: ${order.subdistrict}`,
+    `${order.city}, Kode Pos ${order.postalCode}`
+  ].join("\n");
+  return [
+    "KONFIRMASI PESANAN — ADADEH SHOP",
+    `No. Invoice: ${order.invoice}`,
+    `Waktu transaksi: ${order.time}`,
+    "",
+    `Status Pembayaran: ${paidStatus}`,
+    `Metode: ${order.payment}`,
+    order.senderName ? `Atas nama pengirim / catatan transfer: ${order.senderName}` : null,
+    "",
+    "DATA PENERIMA & ALAMAT PENGIRIMAN",
+    `Nama: ${order.name}`,
+    `WhatsApp pembeli: ${order.phone}`,
+    order.email ? `Email: ${order.email}` : null,
+    `Alamat:\n${address}`,
+    `Kurir: ${order.courier.label} · Estimasi ${order.courier.estimate}`,
+    "",
+    "DAFTAR PRODUK",
+    ...productLines,
+    "",
+    "RINCIAN PEMBAYARAN",
+    `Subtotal produk: ${formatPrice(order.totals.subtotal)}`,
+    `Diskon${order.promo ? ` (${order.promo})` : ""}: − ${formatPrice(order.totals.discount)}`,
+    `Ongkos kirim: ${order.totals.shipping === 0 ? "Gratis" : formatPrice(order.totals.shipping)}`,
+    `Biaya layanan: ${formatPrice(order.totals.service)}`,
+    `TOTAL PEMBAYARAN: ${formatPrice(order.totals.total)}`,
+    "",
+    "CATATAN TAMBAHAN",
+    order.note || "Tidak ada catatan.",
+    "",
+    `Kontak toko: ${SHOP_WHATSAPP_LOCAL}`,
+    "Catatan: Status pembayaran merupakan konfirmasi pembeli dan perlu diverifikasi langsung oleh toko."
+  ].filter((line) => line !== null).join("\n");
 }
 
 function submitCheckout(event) {
   event.preventDefault();
   const form = event.currentTarget;
-  if (!form.reportValidity() || cart.length === 0) return;
+  const errorMessage = document.getElementById("checkout-error");
+  errorMessage.hidden = true;
+  if (cart.length === 0) {
+    errorMessage.textContent = "Keranjangmu kosong. Tambahkan produk sebelum checkout.";
+    errorMessage.hidden = false;
+    return;
+  }
+  const phoneInput = form.elements.phone;
+  const phone = phoneInput.value.replace(/[\s()-]/g, "");
+  phoneInput.setCustomValidity(/^(?:\+?62|0)8\d{7,12}$/.test(phone)
+    ? ""
+    : "Masukkan nomor WhatsApp valid dengan format 08… atau 628… (minimal 9 digit setelah awalan).");
+  if (!form.reportValidity()) {
+    errorMessage.textContent = "Periksa kembali kolom yang ditandai sebelum melanjutkan.";
+    errorMessage.hidden = false;
+    const invalid = form.querySelector(":invalid");
+    if (invalid) invalid.focus();
+    return;
+  }
   const formData = new FormData(form);
-  const items = cart.map((entry) => {
+  const productItems = cart.map((entry) => {
     const product = products.find((item) => item.id === entry.id);
-    return { name: product.name, quantity: entry.quantity, lineTotal: product.price * entry.quantity };
+    return { id: product.id, name: product.name, size: product.size, quantity: entry.quantity, unitPrice: product.price, lineTotal: product.price * entry.quantity };
   });
   const totals = cartTotals();
-  const orderNumber = `ADH-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-  document.getElementById("receipt-number").textContent = orderNumber;
-  document.getElementById("receipt-items").innerHTML = items.map((item) => `<div class="receipt-item"><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatPrice(item.lineTotal)}</strong></div>`).join("")
-    + `<div class="receipt-item"><span>Ongkos kirim simulasi</span><strong>${totals.shipping ? formatPrice(totals.shipping) : "Gratis"}</strong></div>`;
+  const now = new Date();
+  const time = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeStyle: "short" }).format(now);
+  const payment = formData.get("payment");
+  const order = {
+    invoice: createInvoice(now),
+    createdAt: now.toISOString(),
+    time,
+    name: String(formData.get("name")).trim(),
+    phone,
+    email: String(formData.get("email") || "").trim(),
+    address: String(formData.get("address")).trim(),
+    district: String(formData.get("district")).trim(),
+    subdistrict: String(formData.get("subdistrict")).trim(),
+    city: String(formData.get("city")).trim(),
+    postalCode: String(formData.get("postalCode")).trim(),
+    courier: COURIERS[formData.get("courier")],
+    payment,
+    paid: payment !== "COD" && formData.get("paid") === "on",
+    senderName: String(formData.get("senderName") || "").trim(),
+    note: String(formData.get("note") || "").trim(),
+    promo: activePromo,
+    items: productItems,
+    totals
+  };
+  order.message = buildWhatsAppMessage(order);
+  order.whatsappUrl = `https://wa.me/${SHOP_WHATSAPP_INTERNATIONAL}?text=${encodeURIComponent(order.message)}`;
+  const saved = saveOrder(order);
+
+  document.getElementById("receipt-number").textContent = order.invoice;
+  document.getElementById("receipt-time").textContent = time;
+  document.getElementById("receipt-items").innerHTML = productItems.map((item) => `<div class="receipt-item"><span>${escapeHtml(item.name)} (${escapeHtml(item.size)}) × ${item.quantity}<small>${formatPrice(item.unitPrice)} / item</small></span><strong>${formatPrice(item.lineTotal)}</strong></div>`).join("")
+    + `<div class="receipt-item"><span>Subtotal produk</span><strong>${formatPrice(totals.subtotal)}</strong></div>`
+    + `<div class="receipt-item"><span>Diskon voucher</span><strong>− ${formatPrice(totals.discount)}</strong></div>`
+    + `<div class="receipt-item"><span>${escapeHtml(order.courier.label)} · Ongkir</span><strong>${totals.shipping ? formatPrice(totals.shipping) : "Gratis"}</strong></div>`
+    + `<div class="receipt-item"><span>Biaya layanan</span><strong>${formatPrice(totals.service)}</strong></div>`;
   document.getElementById("receipt-total").textContent = formatPrice(totals.total);
-  document.getElementById("receipt-payment").textContent = `Metode pembayaran pilihan: ${escapeHtml(formData.get("payment"))}. Terima kasih, ${escapeHtml(formData.get("name"))}!`;
+  document.getElementById("receipt-payment").textContent = order.paid
+    ? `Status: SUDAH DIBAYAR · ${payment}${order.senderName ? ` · Atas nama: ${order.senderName}` : ""}. Konfirmasi ini perlu diverifikasi toko.`
+    : `Status: BELUM DIBAYAR · ${payment}. Pembayaran dilakukan saat barang diterima.`;
+  document.getElementById("receipt-message").textContent = saved
+    ? "Pesanan tersimpan di riwayat perangkat ini. Status pembayaran adalah konfirmasi yang kamu berikan dan tidak diverifikasi otomatis."
+    : "WhatsApp siap dibuka, tetapi riwayat gagal disimpan di perangkat ini. Status pembayaran tidak diverifikasi otomatis.";
+  document.getElementById("whatsapp-preview").value = order.message;
+  const whatsappLink = document.getElementById("whatsapp-link");
+  whatsappLink.href = order.whatsappUrl;
+  document.getElementById("copy-feedback").textContent = "";
   cart = [];
+  activePromo = "";
   saveCart();
+  savePreferences();
   renderCart();
   closeOverlay(checkoutOverlay);
   openOverlay(receiptOverlay);
+}
+
+function applyPromo() {
+  const input = document.getElementById("promo-code");
+  const feedback = document.getElementById("promo-feedback");
+  const code = input.value.trim().toUpperCase();
+  if (!code) {
+    activePromo = "";
+    savePreferences();
+    renderCart();
+    feedback.textContent = "Masukkan kode promo terlebih dahulu.";
+    return;
+  }
+  if (code !== PROMO_CODE) {
+    activePromo = "";
+    savePreferences();
+    renderCart();
+    input.value = code;
+    feedback.textContent = "Kode promo tidak dikenali. Coba ADADEH10.";
+    return;
+  }
+  activePromo = PROMO_CODE;
+  feedback.textContent = "Kode ADADEH10 aktif — diskon 10%.";
+  savePreferences();
+  renderCart();
+}
+
+function copyWhatsAppMessage() {
+  const preview = document.getElementById("whatsapp-preview");
+  const feedback = document.getElementById("copy-feedback");
+  const fallbackCopy = () => {
+    preview.focus();
+    preview.select();
+    const copied = document.execCommand("copy");
+    feedback.textContent = copied ? "Pesan berhasil disalin." : "Pesan tidak dapat disalin. Pilih dan salin teks secara manual.";
+  };
+  if (!navigator.clipboard || !navigator.clipboard.writeText) {
+    fallbackCopy();
+    return;
+  }
+  navigator.clipboard.writeText(preview.value).then(() => {
+    feedback.textContent = "Pesan berhasil disalin.";
+  }).catch((error) => {
+    console.warn("Clipboard API tidak tersedia; mencoba cara salin alternatif.", error);
+    fallbackCopy();
+  });
 }
 
 function setRoutine(mode) {
@@ -340,8 +604,41 @@ document.getElementById("open-cart").addEventListener("click", () => {
   renderCart();
   openOverlay(cartOverlay);
 });
+document.getElementById("cart-courier").addEventListener("change", (event) => {
+  if (!COURIERS[event.target.value]) return;
+  activeCourier = event.target.value;
+  savePreferences();
+  renderCart();
+});
+document.getElementById("checkout-courier").addEventListener("change", (event) => {
+  if (!COURIERS[event.target.value]) return;
+  activeCourier = event.target.value;
+  savePreferences();
+  renderCart();
+});
+document.getElementById("apply-promo").addEventListener("click", applyPromo);
+document.getElementById("promo-code").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    applyPromo();
+  }
+});
+document.getElementById("clear-cart").addEventListener("click", () => {
+  cart = [];
+  activePromo = "";
+  saveCart();
+  savePreferences();
+  renderCart();
+  showToast("Keranjang berhasil dikosongkan.");
+});
 document.getElementById("checkout-button").addEventListener("click", openCheckout);
 document.getElementById("checkout-form").addEventListener("submit", submitCheckout);
+document.getElementById("checkout-form").querySelectorAll('input[name="payment"]').forEach((input) =>
+  input.addEventListener("change", updatePaymentDetails));
+document.getElementById("checkout-form").elements.phone.addEventListener("input", (event) => {
+  event.currentTarget.setCustomValidity("");
+});
+document.getElementById("copy-message").addEventListener("click", copyWhatsAppMessage);
 document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => {
   const overlay = button.closest(".overlay");
   if (overlay) closeOverlay(overlay);

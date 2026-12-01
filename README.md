@@ -1,6 +1,8 @@
 # Adadeh Shop
 
-Katalog skincare dan perawatan diri berbasis HTML, CSS, dan Vanilla JavaScript. Keranjang disimpan di `localStorage`; checkout dan pembayaran hanya simulasi, tanpa backend atau transaksi sungguhan.
+Katalog skincare dan perawatan diri berbasis HTML, CSS, dan Vanilla JavaScript. Keranjang, preferensi voucher/kurir, dan riwayat pesanan disimpan di `localStorage`.
+
+Checkout menghasilkan invoice serta ringkasan pesanan untuk dikirim sendiri ke WhatsApp toko `089517607419`. Tautan WhatsApp tidak mengirim pesan otomatis; pembeli tetap perlu menekan tombol kirim. Voucher `ADADEH10`, ongkos kirim, biaya layanan, tujuan pembayaran, dan checkout merupakan simulasi. Status “sudah dibayar” adalah konfirmasi pembeli dan tidak diverifikasi otomatis—jangan melakukan transfer berdasarkan detail simulasi.
 
 ## Jalankan lokal
 

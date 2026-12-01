@@ -158,11 +158,26 @@
       <div class="cart-empty" id="cart-empty"><span>♡</span><h3>Tasmu masih kosong</h3><p>Temukan perawatan yang terasa pas untukmu.</p><button class="button button-outline" type="button" data-close>Jelajahi koleksi</button></div>
       <div class="cart-summary" id="cart-summary">
         <p class="shipping-hint" id="shipping-hint"></p>
-        <div class="summary-line"><span>Subtotal</span><strong id="cart-subtotal">Rp0</strong></div>
+        <div class="promo-row">
+          <label for="promo-code">Kode promo</label>
+          <div><input id="promo-code" type="text" maxlength="24" autocomplete="off" placeholder="Coba ADADEH10"><button id="apply-promo" type="button">Pakai</button></div>
+          <p id="promo-feedback" aria-live="polite"></p>
+        </div>
+        <label class="cart-courier" for="cart-courier">Pilihan kurir
+          <select id="cart-courier">
+            <option value="regular">Reguler · 2–4 hari</option>
+            <option value="express">Express · 1–2 hari</option>
+            <option value="same-day">Same Day · hari ini</option>
+          </select>
+        </label>
+        <div class="summary-line"><span>Subtotal produk</span><strong id="cart-subtotal">Rp0</strong></div>
+        <div class="summary-line"><span>Diskon voucher</span><strong id="cart-discount">− Rp0</strong></div>
         <div class="summary-line"><span>Ongkos kirim</span><strong id="cart-shipping">Rp15.000</strong></div>
+        <div class="summary-line"><span>Biaya layanan</span><strong id="cart-service">Rp2.000</strong></div>
         <div class="summary-line summary-total"><span>Total pembayaran</span><strong id="cart-total">Rp0</strong></div>
-        <button class="button button-dark checkout-button" id="checkout-button" type="button">Checkout Sekarang <span>→</span></button>
-        <p class="simulation-note">Simulasi saja · Tidak ada pembayaran sungguhan</p>
+        <button class="button button-dark checkout-button" id="checkout-button" type="button">Lanjut ke Checkout <span>→</span></button>
+        <button class="clear-cart" id="clear-cart" type="button">Kosongkan keranjang</button>
+        <p class="simulation-note">Rincian dan pembayaran hanya simulasi; konfirmasi WhatsApp dikirim olehmu.</p>
       </div>
     </aside>
   </div>
@@ -170,20 +185,64 @@
   <div class="overlay" id="checkout-overlay" hidden>
     <section class="modal checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
       <button class="icon-close" type="button" data-close aria-label="Tutup checkout">×</button>
-      <p class="eyebrow">SATU LANGKAH LAGI</p><h2 id="checkout-title">Detail <em>pengiriman.</em></h2>
-      <p class="modal-intro">Isi data di bawah untuk menyelesaikan simulasi pesananmu.</p>
+      <p class="eyebrow">PESANANMU, SELANGKAH LAGI</p><h2 id="checkout-title">Lengkapi <em>detail pesanan.</em></h2>
+      <p class="modal-intro">Pastikan data penerima dan rincian pesanan sudah benar sebelum mengirim konfirmasi.</p>
       <form id="checkout-form">
-        <label>Nama penerima<input name="name" type="text" autocomplete="name" required maxlength="80" placeholder="Nama lengkap"></label>
-        <label>Nomor HP atau email<input name="contact" type="text" autocomplete="email" required maxlength="120" placeholder="08xx atau nama@email.com"></label>
-        <label>Alamat lengkap<textarea name="address" autocomplete="street-address" rows="3" required maxlength="300" placeholder="Jalan, nomor rumah, kecamatan, kota, kode pos"></textarea></label>
-        <label>Catatan <span class="optional">(opsional)</span><textarea name="note" rows="2" maxlength="240" placeholder="Pesan untuk pesananmu"></textarea></label>
-        <fieldset><legend>Metode pembayaran</legend><div class="payment-options">
-          <label><input type="radio" name="payment" value="Transfer Bank" checked><span>Transfer Bank</span></label>
-          <label><input type="radio" name="payment" value="E-Wallet"><span>E-Wallet</span></label>
-          <label><input type="radio" name="payment" value="COD"><span>COD</span></label>
-        </div></fieldset>
-        <div class="checkout-total"><span>Total simulasi</span><strong id="checkout-total">Rp0</strong></div>
-        <button class="button button-dark checkout-button" type="submit">Buat Pesanan Simulasi <span>→</span></button>
+        <section class="checkout-section">
+          <div class="checkout-section-title"><span>01</span><div><h3>Data penerima & kontak</h3><p>Nomor WhatsApp digunakan untuk menghubungimu.</p></div></div>
+          <div class="form-grid">
+            <label class="form-field form-full">Nama lengkap penerima <span class="required-mark">*</span><input name="name" type="text" autocomplete="name" required maxlength="80" placeholder="Nama lengkap sesuai penerima"></label>
+            <label class="form-field">Nomor WhatsApp pembeli <span class="required-mark">*</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="16" pattern="[+]?(?:62|0)8[0-9]{7,12}" placeholder="08xxxxxxxxxx"><small>Gunakan format 08… atau 628…</small></label>
+            <label class="form-field">Email <span class="optional">(opsional)</span><input name="email" type="email" autocomplete="email" maxlength="120" placeholder="nama@email.com"></label>
+          </div>
+        </section>
+        <section class="checkout-section">
+          <div class="checkout-section-title"><span>02</span><div><h3>Alamat & pengiriman</h3><p>Isi alamat sedetail mungkin agar mudah ditemukan.</p></div></div>
+          <div class="form-grid">
+            <label class="form-field form-full">Alamat lengkap <span class="required-mark">*</span><textarea name="address" autocomplete="street-address" rows="3" required maxlength="300" placeholder="Jalan, nomor rumah, RT/RW, patokan"></textarea></label>
+            <label class="form-field">Kelurahan / Desa <span class="required-mark">*</span><input name="district" type="text" autocomplete="address-level3" required maxlength="80" placeholder="Kelurahan atau desa"></label>
+            <label class="form-field">Kecamatan <span class="required-mark">*</span><input name="subdistrict" type="text" autocomplete="address-level2" required maxlength="80" placeholder="Kecamatan"></label>
+            <label class="form-field">Kota / Kabupaten <span class="required-mark">*</span><input name="city" type="text" autocomplete="address-level1" required maxlength="80" placeholder="Kota atau kabupaten"></label>
+            <label class="form-field">Kode pos <span class="required-mark">*</span><input name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" required pattern="[0-9]{5}" maxlength="5" placeholder="12345"></label>
+            <label class="form-field form-full">Pilihan kurir
+              <select name="courier" id="checkout-courier">
+                <option value="regular">Reguler · estimasi 2–4 hari</option>
+                <option value="express">Express · estimasi 1–2 hari</option>
+                <option value="same-day">Same Day · estimasi hari ini</option>
+              </select>
+              <small id="checkout-shipping-estimate"></small>
+            </label>
+          </div>
+        </section>
+        <section class="checkout-section">
+          <div class="checkout-section-title"><span>03</span><div><h3>Pembayaran & konfirmasi</h3><p>Pilih metode dan konfirmasikan status pembayaranmu.</p></div></div>
+          <fieldset class="payment-fieldset"><legend>Metode pembayaran</legend><div class="payment-options">
+            <label><input type="radio" name="payment" value="Transfer Bank" checked><span>Transfer Bank</span></label>
+            <label><input type="radio" name="payment" value="E-Wallet"><span>E-Wallet</span></label>
+            <label><input type="radio" name="payment" value="QRIS"><span>QRIS</span></label>
+            <label><input type="radio" name="payment" value="COD"><span>COD</span></label>
+          </div></fieldset>
+          <div class="payment-info" id="payment-info" aria-live="polite"></div>
+          <label class="paid-confirmation" id="paid-confirmation">
+            <input name="paid" id="paid-checkbox" type="checkbox" required>
+            <span>Saya mengonfirmasi sudah melakukan pembayaran sesuai nominal total.</span>
+          </label>
+          <p class="payment-disclaimer" id="payment-disclaimer">Konfirmasi ini adalah pernyataan pembeli dan tidak diverifikasi otomatis. Detail rekening/metode di atas bersifat simulasi—jangan melakukan transfer.</p>
+          <label class="form-field" id="sender-name-field">Atas nama pengirim / catatan transfer <span class="optional">(opsional)</span><input name="senderName" type="text" maxlength="100" placeholder="Nama pada bukti transfer atau catatan"></label>
+          <label class="form-field">Catatan pesanan <span class="optional">(opsional)</span><textarea name="note" rows="2" maxlength="240" placeholder="Instruksi tambahan untuk pesananmu"></textarea></label>
+          <p class="form-error" id="checkout-error" role="alert" hidden></p>
+        </section>
+        <div class="checkout-summary">
+          <h3>Ringkasan pembayaran</h3>
+          <div class="checkout-items" id="checkout-items"></div>
+          <div class="summary-line"><span>Subtotal produk</span><strong id="checkout-subtotal">Rp0</strong></div>
+          <div class="summary-line"><span>Diskon voucher</span><strong id="checkout-discount">− Rp0</strong></div>
+          <div class="summary-line"><span>Ongkos kirim</span><strong id="checkout-shipping">Rp0</strong></div>
+          <div class="summary-line"><span>Biaya layanan</span><strong id="checkout-service">Rp0</strong></div>
+          <div class="checkout-total"><span>Total pembayaran</span><strong id="checkout-total">Rp0</strong></div>
+        </div>
+        <button class="button button-dark checkout-button" type="submit">Konfirmasi & Kirim ke WhatsApp <span>→</span></button>
+        <p class="checkout-contact">Butuh bantuan? WhatsApp toko: <a href="https://wa.me/6289517607419" target="_blank" rel="noopener noreferrer">089517607419</a></p>
       </form>
     </section>
   </div>
@@ -191,12 +250,19 @@
   <div class="overlay" id="receipt-overlay" hidden>
     <section class="modal receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
       <div class="receipt-seal">✓</div><p class="eyebrow">TERIMA KASIH SUDAH MAMPIR</p><h2 id="receipt-title">Pesanan <em>Berhasil!</em></h2>
-      <p class="receipt-message">Ini adalah struk simulasi. Tidak ada pembayaran atau pengiriman yang diproses.</p>
+      <p class="receipt-message" id="receipt-message">Pesanan tersimpan di riwayat perangkat ini. Status pembayaran adalah konfirmasi yang kamu berikan dan tidak diverifikasi otomatis.</p>
       <div class="receipt-number"><span>Nomor pesanan</span><strong id="receipt-number"></strong></div>
+      <div class="receipt-number"><span>Waktu transaksi</span><strong id="receipt-time"></strong></div>
       <div class="receipt-items" id="receipt-items"></div>
       <div class="receipt-total"><span>Total simulasi</span><strong id="receipt-total"></strong></div>
       <p class="receipt-payment" id="receipt-payment"></p>
-      <button class="button button-dark checkout-button" type="button" data-close>Kembali ke toko <span>→</span></button>
+      <p class="receipt-phone">Kirim konfirmasi ke WhatsApp toko <strong>089517607419</strong></p>
+      <label class="message-label" for="whatsapp-preview">Preview pesan WhatsApp</label>
+      <textarea class="whatsapp-preview" id="whatsapp-preview" readonly rows="9"></textarea>
+      <a class="button button-dark checkout-button whatsapp-button" id="whatsapp-link" href="https://wa.me/6289517607419" target="_blank" rel="noopener noreferrer">Buka WhatsApp Sekarang <span>↗</span></a>
+      <button class="button button-outline copy-button" id="copy-message" type="button">Salin Pesan</button>
+      <p class="copy-feedback" id="copy-feedback" aria-live="polite"></p>
+      <button class="receipt-back" type="button" data-close>Kembali ke toko</button>
     </section>
   </div>
 </body>
